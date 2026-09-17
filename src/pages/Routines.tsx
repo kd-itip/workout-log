@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../store/data';
 import { Card, Empty, SectionTitle } from '../components/ui';
@@ -54,21 +54,21 @@ function BackLink({ to, label }: { to: string; label: string }) {
 }
 
 /**
- * Sticky bar for an editing screen: a back arrow plus an explicit "Done" button,
- * so leaving the screen is never just an unlabeled arrow. Every field on these
- * screens saves as you type, so Done and the arrow do the same thing — Done is
- * just there to say so plainly.
+ * Sticky bar for an editing screen: a back arrow that discards any unsaved
+ * changes (confirming first, only if something was actually changed), and
+ * an explicit "Done" button that saves and leaves. Fields on these screens
+ * edit a local draft — nothing is written to the routine until Done is tapped.
  */
-function EditorBar({ to }: { to: string }) {
+function EditorBar({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   return (
     <div className="topbar">
-      <Link to={to} className="icon-btn" aria-label="Back">
+      <button className="icon-btn" aria-label="Discard changes and go back" onClick={onCancel}>
         <IconBack />
-      </Link>
+      </button>
       <div className="topbar-title" />
-      <Link to={to} className="btn primary small">
+      <button className="btn primary small" onClick={onDone}>
         Done
-      </Link>
+      </button>
     </div>
   );
 }
@@ -138,9 +138,8 @@ export default function Routines() {
   const navigate = useNavigate();
   return (
     <div className="page">
-      <BackLink to="/settings" label="Settings" />
       <div className="page-head">
-        <h1>Routines</h1>
+        <h1>Templates</h1>
       </div>
 
       {programs.length === 0 ? (
@@ -195,44 +194,66 @@ export function RoutineEditor() {
   const { routine, update } = useRoutineParams();
   const { program, updateSettings, deleteProgram } = useData();
   const navigate = useNavigate();
-  if (!routine) return <NotFound to="/routines" label="Routines" />;
+  const [form, setForm] = useState(() =>
+    routine ? { name: routine.name, blockWeeks: routine.blockWeeks, deloadWeeks: routine.deloadWeeks } : null,
+  );
+  // Re-sync the draft when navigating to a different routine (this component isn't remounted for that).
+  useEffect(() => {
+    if (routine) setForm({ name: routine.name, blockWeeks: routine.blockWeeks, deloadWeeks: routine.deloadWeeks });
+  }, [routine?.id]);
+
+  if (!routine || !form) return <NotFound to="/routines" label="Routines" />;
+
+  const dirty =
+    form.name !== routine.name ||
+    form.blockWeeks !== routine.blockWeeks ||
+    JSON.stringify(form.deloadWeeks) !== JSON.stringify(routine.deloadWeeks);
+
+  function commit() {
+    update((p) => ({ ...p, name: form!.name.trim() || p.name, blockWeeks: form!.blockWeeks, deloadWeeks: form!.deloadWeeks }));
+    navigate('/routines');
+  }
+  function cancel() {
+    if (dirty && !window.confirm('Discard changes?')) return;
+    navigate('/routines');
+  }
 
   const toggleDeload = (week: number) =>
-    update((p) => ({
-      ...p,
-      deloadWeeks: p.deloadWeeks.includes(week)
-        ? p.deloadWeeks.filter((w) => w !== week)
-        : [...p.deloadWeeks, week].sort((a, b) => a - b),
+    setForm((f) => ({
+      ...f!,
+      deloadWeeks: f!.deloadWeeks.includes(week)
+        ? f!.deloadWeeks.filter((w) => w !== week)
+        : [...f!.deloadWeeks, week].sort((a, b) => a - b),
     }));
 
   return (
     <div className="page">
-      <EditorBar to="/routines" />
+      <EditorBar onDone={commit} onCancel={cancel} />
       <div className="page-head">
         <h1>Edit routine</h1>
         {routine.id === program?.id ? <span className="pill accent">Active</span> : null}
       </div>
 
       <Card>
-        <TextField id="r-name" label="Name" value={routine.name} onChange={(name) => update((p) => ({ ...p, name }))} />
+        <TextField id="r-name" label="Name" value={form.name} onChange={(name) => setForm((f) => ({ ...f!, name }))} />
         <div className="field-label">Block length (weeks)</div>
         <NumInput
           className=" wide"
-          value={routine.blockWeeks}
+          value={form.blockWeeks}
           placeholder="12"
           label="Block length in weeks"
           onChange={(v) => {
             const weeks = Math.min(52, Math.max(1, Math.round(v ?? 1)));
-            update((p) => ({ ...p, blockWeeks: weeks, deloadWeeks: p.deloadWeeks.filter((w) => w <= weeks) }));
+            setForm((f) => ({ ...f!, blockWeeks: weeks, deloadWeeks: f!.deloadWeeks.filter((w) => w <= weeks) }));
           }}
         />
         <div className="field-label">Deload weeks</div>
         <div className="chip-row wrap">
-          {Array.from({ length: routine.blockWeeks }, (_, i) => i + 1).map((w) => (
+          {Array.from({ length: form.blockWeeks }, (_, i) => i + 1).map((w) => (
             <button
               key={w}
-              className={`chip ${routine.deloadWeeks.includes(w) ? 'active' : ''}`}
-              aria-pressed={routine.deloadWeeks.includes(w)}
+              className={`chip ${form.deloadWeeks.includes(w) ? 'active' : ''}`}
+              aria-pressed={form.deloadWeeks.includes(w)}
               onClick={() => toggleDeload(w)}
             >
               {w}
@@ -303,25 +324,44 @@ export function DayEditor() {
   const { unit } = useData();
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
-  if (!routine || !day) return <NotFound to={routine ? `/routines/${routine.id}` : '/routines'} label="Back" />;
+  const [form, setForm] = useState(() =>
+    day ? { name: day.name, location: day.location, weekday: day.weekday, focus: day.focus } : null,
+  );
+  useEffect(() => {
+    if (day) setForm({ name: day.name, location: day.location, weekday: day.weekday, focus: day.focus });
+  }, [day?.id]);
 
+  if (!routine || !day || !form) return <NotFound to={routine ? `/routines/${routine.id}` : '/routines'} label="Back" />;
+
+  const dirty =
+    form.name !== day.name || form.location !== day.location || form.weekday !== day.weekday || form.focus !== day.focus;
+  // Exercise-list operations (add/remove/reorder) are direct actions, not field edits — they save immediately.
   const setDay = (fn: (d: ProgramDay) => ProgramDay) => update((p) => updateDay(p, day.id, fn));
+
+  function commit() {
+    setDay((d) => ({ ...d, name: form!.name.trim() || d.name, location: form!.location, weekday: form!.weekday, focus: form!.focus }));
+    navigate(`/routines/${routine!.id}`);
+  }
+  function cancel() {
+    if (dirty && !window.confirm('Discard changes?')) return;
+    navigate(`/routines/${routine!.id}`);
+  }
 
   return (
     <div className="page">
-      <EditorBar to={`/routines/${routine.id}`} />
+      <EditorBar onDone={commit} onCancel={cancel} />
       <div className="page-head">
         <h1>Edit day</h1>
       </div>
 
       <Card>
-        <TextField id="d-name" label="Name" value={day.name} onChange={(name) => setDay((d) => ({ ...d, name }))} />
+        <TextField id="d-name" label="Name" value={form.name} onChange={(name) => setForm((f) => ({ ...f!, name }))} />
         <TextField
           id="d-location"
           label="Location (optional)"
-          value={day.location}
+          value={form.location}
           placeholder="e.g. Gym, Home"
-          onChange={(location) => setDay((d) => ({ ...d, location }))}
+          onChange={(location) => setForm((f) => ({ ...f!, location }))}
         />
         <label className="field-label" htmlFor="d-weekday">
           Weekday
@@ -329,10 +369,10 @@ export function DayEditor() {
         <select
           id="d-weekday"
           className="input"
-          value={day.weekday}
+          value={form.weekday}
           onChange={(ev) => {
             const weekday = ev.target.value;
-            setDay((d) => ({ ...d, weekday }));
+            setForm((f) => ({ ...f!, weekday }));
           }}
         >
           {WEEKDAYS.map((w) => (
@@ -342,9 +382,9 @@ export function DayEditor() {
         <TextField
           id="d-focus"
           label="Focus (optional)"
-          value={day.focus}
+          value={form.focus}
           placeholder="e.g. Upper body strength"
-          onChange={(focus) => setDay((d) => ({ ...d, focus }))}
+          onChange={(focus) => setForm((f) => ({ ...f!, focus }))}
         />
       </Card>
 
@@ -400,54 +440,79 @@ export function ExerciseEditor() {
   const { routine, day, slot, update } = useRoutineParams();
   const { unit } = useData();
   const navigate = useNavigate();
-  if (!routine || !day || !slot) {
+  const [form, setForm] = useState<ProgramExercise | null>(() => (slot ? structuredClone(slot) : null));
+  useEffect(() => {
+    if (slot) setForm(structuredClone(slot));
+  }, [slot?.id]);
+
+  if (!routine || !day || !slot || !form) {
     return <NotFound to={routine && day ? `/routines/${routine.id}/day/${day.id}` : '/routines'} label="Back" />;
   }
 
   const back = `/routines/${routine.id}/day/${day.id}`;
-  const set = (fn: (e: ProgramExercise) => ProgramExercise) => update((p) => updateSlot(p, day.id, slot.id, fn));
-  const patch = (x: Partial<ProgramExercise>) => set((e) => ({ ...e, ...x }));
+  const dirty = JSON.stringify(form) !== JSON.stringify(slot);
+  const patch = (x: Partial<ProgramExercise>) => setForm((f) => ({ ...f!, ...x }));
   const setRow = (i: number, x: Partial<PlannedSet>) =>
-    set((e) => ({ ...e, sets: e.sets.map((s, j) => (j === i ? { ...s, ...x } : s)) }));
-  const timed = slot.measure === 'time';
+    setForm((f) => ({ ...f!, sets: f!.sets.map((s, j) => (j === i ? { ...s, ...x } : s)) }));
+  const timed = form.measure === 'time';
+
+  function commit() {
+    update((p) => updateSlot(p, day!.id, slot!.id, () => form!));
+    navigate(back);
+  }
+  function cancel() {
+    if (dirty && !window.confirm('Discard changes?')) return;
+    navigate(back);
+  }
 
   return (
     <div className="page">
-      <EditorBar to={back} />
+      <EditorBar onDone={commit} onCancel={cancel} />
       <div className="page-head">
         <h1>Edit exercise</h1>
       </div>
 
       <Card>
-        <TextField id="x-name" label="Name" value={slot.name} onChange={(name) => patch({ name })} />
+        <TextField id="x-name" label="Name" value={form.name} onChange={(name) => patch({ name })} />
         <div className="field-label">Type</div>
-        <Chips options={KINDS} labels={KIND_LABELS} value={slot.kind} onChange={(kind) => patch({ kind })} />
+        <Chips options={KINDS} labels={KIND_LABELS} value={form.kind} onChange={(kind) => patch({ kind })} />
         <div className="field-label">Measured by</div>
         <Chips
           options={['reps', 'time'] as const}
           labels={{ reps: 'Reps', time: 'Time' }}
-          value={slot.measure}
+          value={form.measure}
           onChange={(measure) =>
-            set((e) =>
-              measure === e.measure
-                ? e
+            setForm((f) =>
+              measure === f!.measure
+                ? f!
                 : {
-                    ...e,
+                    ...f!,
                     measure,
-                    sets: e.sets.map((s) => (measure === 'time' ? { ...s, min: 30, max: 45 } : { ...s, min: 8, max: 12 })),
+                    sets: f!.sets.map((s) => (measure === 'time' ? { ...s, min: 30, max: 45 } : { ...s, min: 8, max: 12 })),
                   },
             )
           }
         />
         <div className="field-label">Load</div>
-        <Chips options={LOADS} labels={LOAD_LABELS} value={slot.load} onChange={(load) => patch({ load })} />
+        <Chips options={LOADS} labels={LOAD_LABELS} value={form.load} onChange={(load) => patch({ load })} />
         <div className="field-label">Sides</div>
         <Chips
           options={['both', 'leg', 'side'] as const}
           labels={{ both: 'Both together', leg: 'Per leg', side: 'Per side' }}
-          value={slot.perSide ?? 'both'}
+          value={form.perSide ?? 'both'}
           onChange={(v) => patch({ perSide: v === 'both' ? undefined : v })}
         />
+        {form.load === 'weight' ? (
+          <label className="check-row" style={{ borderBottom: 'none' }}>
+            <input type="checkbox" checked={form.plateCalc} onChange={(ev) => patch({ plateCalc: ev.target.checked })} />
+            <span>
+              Show plate breakdown
+              <span className="meta" style={{ display: 'block' }}>
+                Uses the bar weight and plates from Settings to show what to load per side.
+              </span>
+            </span>
+          </label>
+        ) : null}
       </Card>
 
       <SectionTitle>Sets</SectionTitle>
@@ -458,7 +523,7 @@ export function ExerciseEditor() {
           <div className="set-head">{timed ? 'Max sec' : 'Max reps'}</div>
           <div className="set-head">Rest sec</div>
           <div className="set-head" />
-          {slot.sets.map((s, i) => (
+          {form.sets.map((s, i) => (
             <Fragment key={i}>
               <div className="set-num">{i + 1}</div>
               <NumInput
@@ -475,8 +540,8 @@ export function ExerciseEditor() {
               <button
                 className="icon-btn small danger"
                 aria-label={`Remove set ${i + 1}`}
-                disabled={slot.sets.length === 1}
-                onClick={() => set((e) => ({ ...e, sets: e.sets.filter((_, j) => j !== i) }))}
+                disabled={form.sets.length === 1}
+                onClick={() => setForm((f) => ({ ...f!, sets: f!.sets.filter((_, j) => j !== i) }))}
               >
                 ✕
               </button>
@@ -487,16 +552,16 @@ export function ExerciseEditor() {
           <button
             className="link-btn"
             onClick={() =>
-              set((e) => {
-                const last = e.sets[e.sets.length - 1] ?? (timed ? { min: 30, max: 45, rest: 60 } : { min: 8, max: 12, rest: 90 });
-                return { ...e, sets: [...e.sets, { ...last }] };
+              setForm((f) => {
+                const last = f!.sets[f!.sets.length - 1] ?? (timed ? { min: 30, max: 45, rest: 60 } : { min: 8, max: 12, rest: 90 });
+                return { ...f!, sets: [...f!.sets, { ...last }] };
               })
             }
           >
             + Add set
           </button>
-          {slot.sets.length > 1 ? (
-            <button className="link-btn" onClick={() => set((e) => ({ ...e, sets: e.sets.map(() => ({ ...e.sets[0] })) }))}>
+          {form.sets.length > 1 ? (
+            <button className="link-btn" onClick={() => setForm((f) => ({ ...f!, sets: f!.sets.map(() => ({ ...f!.sets[0] })) }))}>
               Copy set 1 to all
             </button>
           ) : null}
@@ -510,7 +575,7 @@ export function ExerciseEditor() {
       <SectionTitle>Progression</SectionTitle>
       <Card>
         <label className="check-row" style={{ borderBottom: 'none', paddingTop: 0 }}>
-          <input type="checkbox" checked={slot.progress} onChange={(ev) => patch({ progress: ev.target.checked })} />
+          <input type="checkbox" checked={form.progress} onChange={(ev) => patch({ progress: ev.target.checked })} />
           <span>
             Suggest next load and reps
             <span className="meta" style={{ display: 'block' }}>
@@ -518,28 +583,28 @@ export function ExerciseEditor() {
             </span>
           </span>
         </label>
-        {slot.load === 'weight' || slot.load === 'assist' ? (
+        {form.load === 'weight' || form.load === 'assist' ? (
           <>
             <div className="field-label">Load step ({unit})</div>
-            <NumInput className=" wide" value={slot.step} decimal placeholder="5" label="Load step" onChange={(v) => patch({ step: v ?? 0 })} />
+            <NumInput className=" wide" value={form.step} decimal placeholder="5" label="Load step" onChange={(v) => patch({ step: v ?? 0 })} />
           </>
         ) : null}
-        <TextField id="x-rir" label="Target reps in reserve" value={slot.rir} placeholder="e.g. 2 or 1–2" onChange={(rir) => patch({ rir })} />
+        <TextField id="x-rir" label="Target reps in reserve" value={form.rir} placeholder="e.g. 2 or 1–2" onChange={(rir) => patch({ rir })} />
       </Card>
 
       <SectionTitle>Notes</SectionTitle>
       <Card>
-        <TextField id="x-tempo" label="Tempo / technique" value={slot.tempo} onChange={(tempo) => patch({ tempo })} />
-        <TextField id="x-progression" label="How to progress" value={slot.progression} onChange={(progression) => patch({ progression })} />
-        <TextField id="x-equipment" label="Equipment" value={slot.equipment} onChange={(equipment) => patch({ equipment })} />
-        <TextField id="x-notes" label="Notes" value={slot.notes} onChange={(notes) => patch({ notes })} />
+        <TextField id="x-tempo" label="Tempo / technique" value={form.tempo} onChange={(tempo) => patch({ tempo })} />
+        <TextField id="x-progression" label="How to progress" value={form.progression} onChange={(progression) => patch({ progression })} />
+        <TextField id="x-equipment" label="Equipment" value={form.equipment} onChange={(equipment) => patch({ equipment })} />
+        <TextField id="x-notes" label="Notes" value={form.notes} onChange={(notes) => patch({ notes })} />
       </Card>
 
       <button
         className="link-btn danger"
         style={{ marginTop: 16 }}
         onClick={() => {
-          if (!window.confirm(`Remove ${slot.name} from ${day.name}?`)) return;
+          if (!window.confirm(`Remove ${form.name} from ${day.name}?`)) return;
           update((p) => updateDay(p, day.id, (d) => ({ ...d, exercises: d.exercises.filter((x) => x.id !== slot.id) })));
           navigate(back);
         }}

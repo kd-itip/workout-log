@@ -190,6 +190,7 @@ a {
 }
 .nav a {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -197,16 +198,17 @@ a {
   gap: 3px;
   color: var(--text-faint);
   text-decoration: none;
-  font-size: 0.64rem;
+  font-size: 0.6rem;
   font-weight: 600;
   letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 .nav a.active {
   color: var(--accent);
 }
 .nav a svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .btn {
@@ -492,6 +494,13 @@ a.btn { text-decoration: none; }
   margin-top: 10px;
 }
 .set-grid.with-load { grid-template-columns: 30px 1fr 1fr 64px 48px; }
+.plate-note {
+  grid-column: 1 / -1;
+  margin: -2px 0 2px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  text-align: center;
+}
 .set-head {
   font-size: 0.66rem;
   text-transform: uppercase;
@@ -502,8 +511,7 @@ a.btn { text-decoration: none; }
 }
 .set-num { text-align: center; font-weight: 800; color: var(--text-dim); }
 .set-num.done { color: var(--good); }
-.num-input,
-.rir-select {
+.num-input {
   width: 100%;
   min-width: 0;
   height: 44px;
@@ -521,10 +529,8 @@ a.btn { text-decoration: none; }
 }
 /* Targets are hints, not logged values: keep them visibly faint. */
 .num-input::placeholder { color: var(--text-faint); font-weight: 500; opacity: 0.7; }
-.num-input.done,
-.rir-select.done { background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.35); }
-.num-input:focus,
-.rir-select:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+.num-input.done { background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.35); }
+.num-input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 .done-btn {
   height: 44px;
   border-radius: var(--radius-sm);

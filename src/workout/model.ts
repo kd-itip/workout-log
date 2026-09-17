@@ -30,6 +30,7 @@ export interface LoggedExercise {
   kind: ExerciseKind;
   measure: Measure;
   load: LoadKind;
+  plateCalc: boolean;
   sets: LoggedSet[];
   band: string;
   note: string;
@@ -65,6 +66,10 @@ export interface Settings {
   blockStart: string | null;
   pullupStage: number;
   lastBackupAt: string | null;
+  /** In the current unit; not converted if the unit is later switched. */
+  barWeight: number;
+  /** Plate sizes the user has, one of each per side. */
+  plates: number[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -73,6 +78,8 @@ export const DEFAULT_SETTINGS: Settings = {
   blockStart: null,
   pullupStage: 1,
   lastBackupAt: null,
+  barWeight: 45,
+  plates: [45, 25, 10, 5, 2.5],
 };
 
 const DAY_MS = 86_400_000;

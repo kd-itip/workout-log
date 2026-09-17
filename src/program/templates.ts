@@ -2,7 +2,7 @@
 
 import { muscleGroup } from '../lib/muscles';
 import { LIBRARY_BY_ID } from './library';
-import type { PlannedSet, Program, ProgramExercise } from './program';
+import { looksLikeBarbell, type PlannedSet, type Program, type ProgramExercise } from './program';
 
 const sets = (count: number, min: number, max: number, rest: number): PlannedSet[] =>
   Array.from({ length: count }, () => ({ min, max, rest }));
@@ -12,17 +12,20 @@ type SlotInput = Pick<ProgramExercise, 'id' | 'liftId' | 'name' | 'sets'> &
 
 function slot(e: SlotInput): ProgramExercise {
   const lib = LIBRARY_BY_ID.get(e.liftId);
+  const equipment = e.equipment ?? lib?.equipment ?? '';
+  const load = e.load ?? lib?.load ?? 'weight';
   return {
     muscle: lib?.muscle ?? muscleGroup(e.name),
     kind: 'accessory',
     measure: lib?.measure ?? 'reps',
-    load: lib?.load ?? 'weight',
+    load,
     rir: '2',
     step: lib?.step ?? 5,
     progress: true,
+    plateCalc: load === 'weight' && looksLikeBarbell(equipment),
     tempo: '',
     progression: '',
-    equipment: lib?.equipment ?? '',
+    equipment,
     notes: '',
     ...e,
   };

@@ -183,6 +183,7 @@ export function logExercise(e: ProgramExercise, s: Suggestion, deload: boolean):
     kind: e.kind,
     measure: e.measure,
     load: e.load,
+    plateCalc: e.plateCalc,
     sets: plan.map((p) => ({ ...p, weight: s.weight, reps: null, seconds: null, rir: null, done: false })),
     band: s.band,
     note: '',

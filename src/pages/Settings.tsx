@@ -1,16 +1,21 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useData } from '../store/data';
 import { Card, SectionTitle } from '../components/ui';
 import { Chips } from '../components/Chips';
+import { NumInput } from '../components/NumInput';
 import { APP_NAME } from '../appInfo';
 import { blockWeek, thisMonday } from '../workout/model';
 import { fmtDate } from '../lib/format';
 
 type Msg = { tone: 'ok' | 'err'; text: string } | null;
 
+const PLATE_CANDIDATES: Record<'lb' | 'kg', number[]> = {
+  lb: [55, 45, 35, 25, 20, 10, 5, 2.5],
+  kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+};
+
 export default function Settings() {
-  const { program, programs, settings, updateSettings, sessions, exportBackup, restoreBackup } = useData();
+  const { program, settings, updateSettings, sessions, exportBackup, restoreBackup } = useData();
   const [backupMsg, setBackupMsg] = useState<Msg>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -37,19 +42,6 @@ export default function Settings() {
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-
-      <SectionTitle>Routine</SectionTitle>
-      <Card>
-        <Link to="/routines" className="row link-row" style={{ padding: 0, borderBottom: 'none' }}>
-          <div>
-            <div className="lead">{program ? program.name : 'No routine selected'}</div>
-            <div className="meta">
-              {programs.length} {programs.length === 1 ? 'routine' : 'routines'} · add, edit or switch
-            </div>
-          </div>
-          <span className="muted">›</span>
-        </Link>
-      </Card>
 
       {program ? (
         <>
@@ -107,6 +99,44 @@ export default function Settings() {
           onChange={(unit) => updateSettings({ unit })}
         />
         <p className="hint">Changes labels and new routines. Numbers you already logged are not converted.</p>
+      </Card>
+
+      <SectionTitle>Plates</SectionTitle>
+      <Card>
+        <label className="field-label first" htmlFor="bar-weight">
+          Barbell weight
+        </label>
+        <NumInput
+          className=" wide"
+          value={settings.barWeight}
+          decimal
+          placeholder="45"
+          label="Barbell weight"
+          onChange={(v) => updateSettings({ barWeight: v ?? 0 })}
+        />
+        <div className="field-label">Plates you have (per side)</div>
+        <div className="chip-row wrap">
+          {PLATE_CANDIDATES[settings.unit].map((p) => (
+            <button
+              key={p}
+              className={`chip ${settings.plates.includes(p) ? 'active' : ''}`}
+              aria-pressed={settings.plates.includes(p)}
+              onClick={() =>
+                updateSettings({
+                  plates: settings.plates.includes(p)
+                    ? settings.plates.filter((x) => x !== p)
+                    : [...settings.plates, p].sort((a, b) => b - a),
+                })
+              }
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          For barbell exercises, shows what to load per side during a workout. In {settings.unit}; not
+          converted if you switch units.
+        </p>
       </Card>
 
       <SectionTitle>Backup</SectionTitle>

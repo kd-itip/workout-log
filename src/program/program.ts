@@ -37,6 +37,8 @@ export interface ProgramExercise {
   step: number;
   /** Suggest next load and reps from the last session (double progression). */
   progress: boolean;
+  /** Show a per-side plate breakdown during the workout (barbell lifts only). */
+  plateCalc: boolean;
   tempo: string;
   progression: string;
   equipment: string;
@@ -199,6 +201,11 @@ export function copyProgram(template: Program, unit: 'lb' | 'kg'): Program {
   return { ...copy, id: uid() };
 }
 
+/** Best-effort guess at whether an exercise is loaded with a barbell, from its free-text equipment. */
+export function looksLikeBarbell(equipment: string): boolean {
+  return /barbell/i.test(equipment);
+}
+
 export function slotFromLibrary(x: LibraryExercise, unit: 'lb' | 'kg'): ProgramExercise {
   const timed = x.measure === 'time';
   return {
@@ -213,6 +220,7 @@ export function slotFromLibrary(x: LibraryExercise, unit: 'lb' | 'kg'): ProgramE
     rir: '2',
     step: unit === 'kg' ? x.step / 2 : x.step,
     progress: true,
+    plateCalc: x.load === 'weight' && looksLikeBarbell(x.equipment),
     tempo: '',
     progression: '',
     equipment: x.equipment,

@@ -24,6 +24,7 @@ import {
 import { beep, primeAudio } from '../lib/sound';
 import { useNow, useWakeLock } from '../lib/hooks';
 import { fmtClock, fmtDuration } from '../lib/format';
+import { calcPlates, formatPlates } from '../lib/plates';
 import { IconBack, IconCheck, IconPlay } from '../components/icons';
 import { NumInput } from '../components/NumInput';
 import { ExercisePicker } from '../components/ExercisePicker';
@@ -53,6 +54,18 @@ function restTimer(seconds: number, label: string): Timer | null {
   return seconds > 0 ? { kind: 'rest', label, endsAt: Date.now() + seconds * 1000, total: seconds * 1000 } : null;
 }
 
+/** "8" or "8–12": the planned range, shown as a gray hint inside the input. */
+function rangeText(min: number, max: number): string {
+  return min === max ? String(min) : `${min}–${max}`;
+}
+
+/** "45 + 10 per side", flagging it when the available plates can't hit the exact weight. */
+function plateNote(weight: number, barWeight: number, plates: number[], unit: string): string {
+  const { perSide, achieved } = calcPlates(weight, barWeight, plates);
+  const text = `${formatPlates(perSide)} per side`;
+  return Math.abs(achieved - weight) > 0.01 ? `${text} (closest: ${achieved} ${unit})` : text;
+}
+
 /** Routine details for a logged exercise; rebuilt from the snapshot for ad-hoc or edited slots. */
 function planFor(program: Program | null, logged: LoggedExercise): ProgramExercise {
   const slot = program ? findSlot(program, logged.exerciseId) : undefined;
@@ -65,6 +78,7 @@ function planFor(program: Program | null, logged: LoggedExercise): ProgramExerci
     kind: logged.kind,
     measure: logged.measure,
     load: logged.load,
+    plateCalc: logged.plateCalc,
     sets: logged.sets.map(({ min, max, rest }) => ({ min, max, rest })),
     rir: '',
     step: 5,
@@ -145,14 +159,6 @@ export default function Workout() {
   const updateExercise = (index: number, fn: (e: LoggedExercise) => LoggedExercise) =>
     updateActive((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === index ? fn(e) : e)) }));
 
-  function removeExercise(index: number) {
-    if (session.exercises[index].sets.some((x) => x.done) && !window.confirm('Remove this exercise and its logged sets?')) {
-      return;
-    }
-    if (timer?.kind === 'work') setTimer(null);
-    updateActive((s) => ({ ...s, exercises: s.exercises.filter((_, i) => i !== index) }));
-  }
-
   function addExercise(x: LibraryExercise) {
     const plan = slotFromLibrary(x, settings.unit);
     const ctx = {
@@ -214,6 +220,8 @@ export default function Workout() {
             plan={plan}
             suggestion={suggestion}
             unit={settings.unit}
+            barWeight={settings.barWeight}
+            plates={settings.plates}
             stageText={stageText}
             workRunning={timer?.kind === 'work'}
             onChange={(fn) => updateExercise(i, fn)}
@@ -233,7 +241,6 @@ export default function Workout() {
                 rest: logged.sets[set].rest,
               });
             }}
-            onRemove={() => removeExercise(i)}
           />
         );
       })}
@@ -332,12 +339,13 @@ interface CardProps {
   plan: ProgramExercise;
   suggestion: Suggestion;
   unit: string;
+  barWeight: number;
+  plates: number[];
   stageText: string | null;
   workRunning: boolean;
   onChange: (fn: (e: LoggedExercise) => LoggedExercise) => void;
   onSetDone: (set: number) => void;
   onStartWork: (set: number, seconds: number) => void;
-  onRemove: () => void;
 }
 
 function ExerciseCard({
@@ -346,12 +354,13 @@ function ExerciseCard({
   plan: e,
   suggestion,
   unit,
+  barWeight,
+  plates,
   stageText,
   workRunning,
   onChange,
   onSetDone,
   onStartWork,
-  onRemove,
 }: CardProps) {
   const [open, setOpen] = useState(false);
   const hasLoad = e.load === 'weight' || e.load === 'assist';
@@ -446,11 +455,12 @@ function ExerciseCard({
             <div className="set-head">Set</div>
             {hasLoad ? <div className="set-head">{e.load === 'assist' ? `Assist ${unit}` : unit}</div> : null}
             <div className="set-head">{timed ? (minutes ? 'Min' : 'Sec') : 'Reps'}</div>
-            <div className="set-head">{timed ? 'Timer' : 'RIR'}</div>
+            <div className="set-head">{timed ? 'Timer' : 'Rest'}</div>
             <div className="set-head" />
             {logged.sets.map((s, i) => {
               const target = targetFor(i);
               const done = s.done ? ' done' : '';
+              const toDisplay = (secs: number) => (minutes ? Math.round((secs / 60) * 10) / 10 : secs);
               return (
                 <Fragment key={i}>
                   <div className={`set-num${done}`}>{i + 1}</div>
@@ -467,9 +477,9 @@ function ExerciseCard({
                   {timed ? (
                     <NumInput
                       className={done}
-                      value={s.seconds == null ? null : minutes ? Math.round((s.seconds / 60) * 10) / 10 : s.seconds}
+                      value={s.seconds == null ? null : toDisplay(s.seconds)}
                       decimal={minutes}
-                      placeholder={target != null ? String(minutes ? Math.round((target / 60) * 10) / 10 : target) : ''}
+                      placeholder={rangeText(toDisplay(s.min), toDisplay(s.max))}
                       label={`Set ${i + 1} ${minutes ? 'minutes' : 'seconds'}`}
                       onChange={(v) => setSet(i, { seconds: v == null ? null : minutes ? Math.round(v * 60) : Math.round(v) })}
                     />
@@ -477,7 +487,7 @@ function ExerciseCard({
                     <NumInput
                       className={done}
                       value={s.reps}
-                      placeholder={target != null ? String(target) : ''}
+                      placeholder={rangeText(s.min, s.max)}
                       label={`Set ${i + 1} reps`}
                       onChange={(v) => setSet(i, { reps: v == null ? null : Math.round(v) })}
                     />
@@ -492,19 +502,13 @@ function ExerciseCard({
                       <IconPlay />
                     </button>
                   ) : (
-                    <select
-                      className={`rir-select${done}`}
-                      value={s.rir ?? ''}
-                      aria-label={`Set ${i + 1} reps in reserve`}
-                      onChange={(ev) => setSet(i, { rir: ev.target.value === '' ? null : Number(ev.target.value) })}
-                    >
-                      <option value="">–</option>
-                      {[0, 1, 2, 3, 4, 5].map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                    <NumInput
+                      className={done}
+                      value={s.rest}
+                      placeholder="0"
+                      label={`Set ${i + 1} rest seconds`}
+                      onChange={(v) => setSet(i, { rest: Math.round(v ?? 0) })}
+                    />
                   )}
                   <button
                     className={`done-btn${s.done ? ' on' : ''}`}
@@ -514,6 +518,9 @@ function ExerciseCard({
                   >
                     <IconCheck />
                   </button>
+                  {e.load === 'weight' && e.plateCalc !== false && s.weight != null && s.weight > 0 ? (
+                    <div className="plate-note">{plateNote(s.weight, barWeight, plates, unit)}</div>
+                  ) : null}
                 </Fragment>
               );
             })}
@@ -534,30 +541,10 @@ function ExerciseCard({
             <button className="link-btn" onClick={() => onChange((x) => ({ ...x, skipped: true }))}>
               Skip
             </button>
-            <button className="link-btn danger" onClick={onRemove}>
-              Remove
-            </button>
           </div>
 
           {open ? (
             <div className="ex-details">
-              <div className="set-head" style={{ textAlign: 'left', margin: '6px 0' }}>
-                Plan for this workout (rest in seconds)
-              </div>
-              <div className="plan-grid">
-                <div className="set-head">Set</div>
-                <div className="set-head">{timed ? 'Min sec' : 'Min'}</div>
-                <div className="set-head">{timed ? 'Max sec' : 'Max'}</div>
-                <div className="set-head">Rest</div>
-                {logged.sets.map((s, i) => (
-                  <Fragment key={i}>
-                    <div className="set-num">{i + 1}</div>
-                    <NumInput value={s.min} placeholder="–" label={`Set ${i + 1} minimum`} onChange={(v) => setSet(i, { min: Math.round(v ?? 0) })} />
-                    <NumInput value={s.max} placeholder="–" label={`Set ${i + 1} maximum`} onChange={(v) => setSet(i, { max: Math.round(v ?? 0) })} />
-                    <NumInput value={s.rest} placeholder="0" label={`Set ${i + 1} rest seconds`} onChange={(v) => setSet(i, { rest: Math.round(v ?? 0) })} />
-                  </Fragment>
-                ))}
-              </div>
               {e.tempo ? (
                 <div className="kv">
                   <span>Tempo</span>

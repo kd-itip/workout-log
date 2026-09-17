@@ -7,12 +7,13 @@ import Progress from './pages/Progress';
 import Guide from './pages/Guide';
 import Settings from './pages/Settings';
 import Routines, { DayEditor, ExerciseEditor, RoutineEditor } from './pages/Routines';
-import { IconHome, IconList, IconSettings, IconStrength } from './components/icons';
+import { IconHome, IconList, IconSettings, IconStrength, IconTemplate } from './components/icons';
 
 const TABS = [
   { to: '/', label: 'Today', icon: <IconHome />, end: true },
   { to: '/history', label: 'History', icon: <IconList />, end: false },
   { to: '/progress', label: 'Progress', icon: <IconStrength />, end: false },
+  { to: '/routines', label: 'Templates', icon: <IconTemplate />, end: false },
   { to: '/settings', label: 'Settings', icon: <IconSettings />, end: false },
 ];
 
