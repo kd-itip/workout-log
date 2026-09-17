@@ -53,6 +53,26 @@ function BackLink({ to, label }: { to: string; label: string }) {
   );
 }
 
+/**
+ * Sticky bar for an editing screen: a back arrow plus an explicit "Done" button,
+ * so leaving the screen is never just an unlabeled arrow. Every field on these
+ * screens saves as you type, so Done and the arrow do the same thing — Done is
+ * just there to say so plainly.
+ */
+function EditorBar({ to }: { to: string }) {
+  return (
+    <div className="topbar">
+      <Link to={to} className="icon-btn" aria-label="Back">
+        <IconBack />
+      </Link>
+      <div className="topbar-title" />
+      <Link to={to} className="btn primary small">
+        Done
+      </Link>
+    </div>
+  );
+}
+
 function NotFound({ to, label }: { to: string; label: string }) {
   return (
     <div className="page">
@@ -187,7 +207,7 @@ export function RoutineEditor() {
 
   return (
     <div className="page">
-      <BackLink to="/routines" label="Routines" />
+      <EditorBar to="/routines" />
       <div className="page-head">
         <h1>Edit routine</h1>
         {routine.id === program?.id ? <span className="pill accent">Active</span> : null}
@@ -289,7 +309,7 @@ export function DayEditor() {
 
   return (
     <div className="page">
-      <BackLink to={`/routines/${routine.id}`} label={routine.name} />
+      <EditorBar to={`/routines/${routine.id}`} />
       <div className="page-head">
         <h1>Edit day</h1>
       </div>
@@ -393,7 +413,7 @@ export function ExerciseEditor() {
 
   return (
     <div className="page">
-      <BackLink to={back} label={day.name} />
+      <EditorBar to={back} />
       <div className="page-head">
         <h1>Edit exercise</h1>
       </div>
