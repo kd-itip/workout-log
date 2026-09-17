@@ -437,21 +437,17 @@ a.btn { text-decoration: none; }
 }
 .sugg.up { background: rgba(34, 197, 94, 0.13); color: var(--good); }
 .sugg.down { background: rgba(234, 179, 8, 0.13); color: var(--warn); }
-.week-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-.week-dot {
-  width: 38px;
-  height: 38px;
-  margin: 0 auto 6px;
+.week-check {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--border);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
+  background: var(--good);
   color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-.week-day.done .week-dot { background: var(--good); border-color: var(--good); }
-.week-label { font-weight: 700; font-size: 0.85rem; }
-.week-sub { font-size: 0.72rem; color: var(--text-faint); }
 
 /* ---------- workout ---------- */
 .topbar {

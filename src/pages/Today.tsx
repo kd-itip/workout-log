@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../store/data';
 import { SectionTitle } from '../components/ui';
 import { Chips } from '../components/Chips';
+import { IconCheck } from '../components/icons';
 import { TEMPLATES } from '../program/templates';
 import { dayLabel, findDay, targetText, type Program } from '../program/program';
 import {
@@ -15,7 +16,7 @@ import {
   thisMonday,
 } from '../workout/model';
 import { recoveryHold, suggest } from '../workout/progression';
-import { mondayOf } from '../lib/analytics';
+import { mondayOf, startOfDay } from '../lib/analytics';
 import { fmtDuration, fmtShortDate } from '../lib/format';
 
 const BACKUP_REMINDER_DAYS = 14;
@@ -121,11 +122,27 @@ function TodayView({ program }: { program: Program }) {
   const plan = day.exercises.map((exercise) => ({ exercise, suggestion: suggest(exercise, ctx) }));
 
   const mondayMs = mondayOf(now).getTime();
-  const doneThisWeek = new Set(
-    finished
-      .filter((s) => s.programId === program.id && new Date(s.startedAt).getTime() >= mondayMs)
-      .map((s) => s.dayId),
-  );
+  // One row per calendar day actually trained this week (not the routine's planned
+  // weekday slots) — flexible use of a routine, e.g. three "Home" days in a row,
+  // shouldn't be flattened onto fixed Mon/Wed/Sat columns.
+  const byDayThisWeek = new Map<number, string[]>();
+  for (const s of finished) {
+    if (s.programId !== program.id) continue;
+    const started = new Date(s.startedAt);
+    if (started.getTime() < mondayMs) continue;
+    const ts = startOfDay(started);
+    const label = s.dayName.includes(' · ') ? s.dayName.split(' · ')[1] : s.dayName;
+    const labels = byDayThisWeek.get(ts) ?? [];
+    labels.push(label);
+    byDayThisWeek.set(ts, labels);
+  }
+  const weekEntries = [...byDayThisWeek.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([ts, labels]) => ({
+      ts,
+      weekday: new Date(ts).toLocaleDateString(undefined, { weekday: 'long' }),
+      label: labels.join(' + '),
+    }));
   const lastBackupMs = settings.lastBackupAt ? new Date(settings.lastBackupAt).getTime() : 0;
   const backupDue = finished.length >= 3 && now.getTime() - lastBackupMs > BACKUP_REMINDER_DAYS * DAY_MS;
   const stages = program.guide?.pullupStages ?? [];
@@ -250,14 +267,24 @@ function TodayView({ program }: { program: Program }) {
       </div>
 
       <SectionTitle>This week</SectionTitle>
-      <div className="card week-row" style={{ gridTemplateColumns: `repeat(${Math.min(program.days.length, 7)}, 1fr)` }}>
-        {program.days.map((d) => (
-          <div key={d.id} className={`week-day${doneThisWeek.has(d.id) ? ' done' : ''}`}>
-            <div className="week-dot">{doneThisWeek.has(d.id) ? '✓' : ''}</div>
-            <div className="week-label">{d.weekday !== 'Any day' ? d.weekday.slice(0, 3) : d.name}</div>
-            <div className="week-sub">{d.location}</div>
-          </div>
-        ))}
+      <div className="card">
+        {weekEntries.length === 0 ? (
+          <p className="muted center" style={{ padding: '4px 0' }}>
+            No workouts logged yet this week.
+          </p>
+        ) : (
+          weekEntries.map((e) => (
+            <div key={e.ts} className="row">
+              <span className="week-check">
+                <IconCheck size={13} />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="lead">{e.label}</div>
+                <div className="meta">{e.weekday}</div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       {stage ? (
