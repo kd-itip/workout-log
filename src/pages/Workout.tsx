@@ -159,7 +159,7 @@ export default function Workout() {
   const updateExercise = (index: number, fn: (e: LoggedExercise) => LoggedExercise) =>
     updateActive((s) => ({ ...s, exercises: s.exercises.map((e, i) => (i === index ? fn(e) : e)) }));
 
-  function addExercise(x: LibraryExercise) {
+  function addExercise(x: LibraryExercise): string {
     const plan = slotFromLibrary(x, settings.unit);
     const ctx = {
       programId: session.programId,
@@ -170,6 +170,11 @@ export default function Workout() {
     };
     const logged = logExercise(plan, suggest(plan, ctx), false);
     updateActive((s) => ({ ...s, exercises: [...s.exercises, logged] }));
+    return logged.exerciseId;
+  }
+
+  function removeAddedExercise(id: string) {
+    updateActive((s) => ({ ...s, exercises: s.exercises.filter((e) => e.exerciseId !== id) }));
   }
 
   function save(details: FinishDetails) {
@@ -260,7 +265,9 @@ export default function Workout() {
         />
       ) : null}
 
-      {picking ? <ExercisePicker onPick={addExercise} onClose={() => setPicking(false)} /> : null}
+      {picking ? (
+        <ExercisePicker onPick={addExercise} onRemove={removeAddedExercise} onClose={() => setPicking(false)} />
+      ) : null}
 
       {finishing ? (
         <FinishSheet

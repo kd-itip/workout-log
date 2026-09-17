@@ -407,7 +407,9 @@ export function DayEditor() {
           onPick={(x) => {
             const slot = slotFromLibrary(x, unit);
             setDay((d) => ({ ...d, exercises: [...d.exercises, slot] }));
+            return slot.id;
           }}
+          onRemove={(id) => setDay((d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== id) }))}
         />
       ) : null}
     </div>

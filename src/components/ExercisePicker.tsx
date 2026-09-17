@@ -10,19 +10,42 @@ const LOADS: LoadKind[] = ['weight', 'assist', 'band', 'bodyweight'];
 
 /**
  * Bottom sheet for choosing exercises from the library, or creating custom ones.
- * Adding one keeps the sheet open, so several can be added in one pass; the caller
- * only closes it (`onClose`) — configuring sets/reps happens afterward, per exercise.
+ * Adding one keeps the sheet open, so several can be added in one pass, and each
+ * can be un-added again with the same tap target while the sheet is still open;
+ * the caller only closes it (`onClose`) — configuring sets/reps happens afterward,
+ * per exercise. `onPick` returns the id of the thing it created, so a later
+ * `onRemove` can undo that exact addition rather than guessing by name.
  */
-export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercise) => void; onClose: () => void }) {
+export function ExercisePicker({
+  onPick,
+  onRemove,
+  onClose,
+}: {
+  onPick: (x: LibraryExercise) => string;
+  onRemove: (id: string) => void;
+  onClose: () => void;
+}) {
   const { customExercises, addCustomExercise } = useData();
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | 'All'>('All');
   const [creating, setCreating] = useState(false);
-  const [added, setAdded] = useState<Set<string>>(new Set());
+  // Library item id -> the id of the instance it created, so toggling off removes the right one.
+  const [added, setAdded] = useState<Map<string, string>>(new Map());
 
   function pick(x: LibraryExercise) {
-    onPick(x);
-    setAdded((prev) => new Set(prev).add(x.id));
+    const createdId = onPick(x);
+    setAdded((prev) => new Map(prev).set(x.id, createdId));
+  }
+
+  function unpick(x: LibraryExercise) {
+    const createdId = added.get(x.id);
+    if (createdId == null) return;
+    onRemove(createdId);
+    setAdded((prev) => {
+      const next = new Map(prev);
+      next.delete(x.id);
+      return next;
+    });
   }
 
   const list = useMemo(() => {
@@ -36,7 +59,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div
-        className="sheet"
+        className="sheet picker"
         role="dialog"
         aria-modal="true"
         aria-label={creating ? 'Create exercise' : 'Add exercise'}
@@ -50,14 +73,16 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
         </div>
 
         {creating ? (
-          <CustomExerciseForm
-            initialName={query}
-            onCancel={() => setCreating(false)}
-            onSave={(x) => {
-              pick(addCustomExercise(x));
-              setCreating(false);
-            }}
-          />
+          <div className="picker-scroll">
+            <CustomExerciseForm
+              initialName={query}
+              onCancel={() => setCreating(false)}
+              onSave={(x) => {
+                pick(addCustomExercise(x));
+                setCreating(false);
+              }}
+            />
+          </div>
         ) : (
           <>
             <input
@@ -73,7 +98,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
             <button className="btn block" style={{ marginTop: 8 }} onClick={() => setCreating(true)}>
               + Create custom exercise
             </button>
-            <div className="pick-list">
+            <div className="pick-list picker-scroll">
               {list.map((x) => {
                 const isAdded = added.has(x.id);
                 return (
@@ -91,10 +116,9 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
                     <button
                       className={`btn small${isAdded ? '' : ' primary'}`}
                       aria-pressed={isAdded}
-                      disabled={isAdded}
-                      onClick={() => pick(x)}
+                      onClick={() => (isAdded ? unpick(x) : pick(x))}
                     >
-                      {isAdded ? '✓ Added' : '+ Add'}
+                      {isAdded ? 'Remove' : '+ Add'}
                     </button>
                   </div>
                 );

@@ -608,6 +608,20 @@ a.btn { text-decoration: none; }
   padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
 }
 .sheet h2 { margin: 0 0 4px; font-size: 1.25rem; }
+/* Fixed height so the sheet doesn't grow or shrink as the search/filter narrows
+   the result count — only the list inside it scrolls. */
+.sheet.picker {
+  height: 85vh;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.picker-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
 .pain-grid { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
 .pain-btn {
   height: 40px;
