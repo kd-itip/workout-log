@@ -10,7 +10,7 @@ import { fmtDate } from '../lib/format';
 type Msg = { tone: 'ok' | 'err'; text: string } | null;
 
 const PLATE_CANDIDATES: Record<'lb' | 'kg', number[]> = {
-  lb: [55, 45, 35, 25, 20, 10, 5, 2.5],
+  lb: [45, 35, 25, 20, 15, 10, 5, 2.5],
   kg: [25, 20, 15, 10, 5, 2.5, 1.25],
 };
 

@@ -536,9 +536,9 @@ function ExerciseCard({
               </button>
             ) : null}
             <button className="link-btn" onClick={() => setOpen((o) => !o)}>
-              {open ? 'Hide details' : 'Details'}
+              {open ? 'Hide notes' : 'Notes'}
             </button>
-            <button className="link-btn" onClick={() => onChange((x) => ({ ...x, skipped: true }))}>
+            <button className="link-btn skip" onClick={() => onChange((x) => ({ ...x, skipped: true }))}>
               Skip
             </button>
           </div>
