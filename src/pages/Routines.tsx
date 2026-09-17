@@ -194,66 +194,46 @@ export function RoutineEditor() {
   const { routine, update } = useRoutineParams();
   const { program, updateSettings, deleteProgram } = useData();
   const navigate = useNavigate();
-  const [form, setForm] = useState(() =>
-    routine ? { name: routine.name, blockWeeks: routine.blockWeeks, deloadWeeks: routine.deloadWeeks } : null,
-  );
-  // Re-sync the draft when navigating to a different routine (this component isn't remounted for that).
-  useEffect(() => {
-    if (routine) setForm({ name: routine.name, blockWeeks: routine.blockWeeks, deloadWeeks: routine.deloadWeeks });
-  }, [routine?.id]);
+  if (!routine) return <NotFound to="/routines" label="Routines" />;
 
-  if (!routine || !form) return <NotFound to="/routines" label="Routines" />;
-
-  const dirty =
-    form.name !== routine.name ||
-    form.blockWeeks !== routine.blockWeeks ||
-    JSON.stringify(form.deloadWeeks) !== JSON.stringify(routine.deloadWeeks);
-
-  function commit() {
-    update((p) => ({ ...p, name: form!.name.trim() || p.name, blockWeeks: form!.blockWeeks, deloadWeeks: form!.deloadWeeks }));
-    navigate('/routines');
-  }
-  function cancel() {
-    if (dirty && !window.confirm('Discard changes?')) return;
-    navigate('/routines');
-  }
-
+  // No Done/draft here: "Use this routine" is the one action this screen needs, so
+  // fields save as you type and the back arrow just leaves — nothing to confirm.
   const toggleDeload = (week: number) =>
-    setForm((f) => ({
-      ...f!,
-      deloadWeeks: f!.deloadWeeks.includes(week)
-        ? f!.deloadWeeks.filter((w) => w !== week)
-        : [...f!.deloadWeeks, week].sort((a, b) => a - b),
+    update((p) => ({
+      ...p,
+      deloadWeeks: p.deloadWeeks.includes(week)
+        ? p.deloadWeeks.filter((w) => w !== week)
+        : [...p.deloadWeeks, week].sort((a, b) => a - b),
     }));
 
   return (
     <div className="page">
-      <EditorBar onDone={commit} onCancel={cancel} />
+      <BackLink to="/routines" label="Templates" />
       <div className="page-head">
         <h1>Edit routine</h1>
         {routine.id === program?.id ? <span className="pill accent">Active</span> : null}
       </div>
 
       <Card>
-        <TextField id="r-name" label="Name" value={form.name} onChange={(name) => setForm((f) => ({ ...f!, name }))} />
+        <TextField id="r-name" label="Name" value={routine.name} onChange={(name) => update((p) => ({ ...p, name }))} />
         <div className="field-label">Block length (weeks)</div>
         <NumInput
           className=" wide"
-          value={form.blockWeeks}
+          value={routine.blockWeeks}
           placeholder="12"
           label="Block length in weeks"
           onChange={(v) => {
             const weeks = Math.min(52, Math.max(1, Math.round(v ?? 1)));
-            setForm((f) => ({ ...f!, blockWeeks: weeks, deloadWeeks: f!.deloadWeeks.filter((w) => w <= weeks) }));
+            update((p) => ({ ...p, blockWeeks: weeks, deloadWeeks: p.deloadWeeks.filter((w) => w <= weeks) }));
           }}
         />
         <div className="field-label">Deload weeks</div>
         <div className="chip-row wrap">
-          {Array.from({ length: form.blockWeeks }, (_, i) => i + 1).map((w) => (
+          {Array.from({ length: routine.blockWeeks }, (_, i) => i + 1).map((w) => (
             <button
               key={w}
-              className={`chip ${form.deloadWeeks.includes(w) ? 'active' : ''}`}
-              aria-pressed={form.deloadWeeks.includes(w)}
+              className={`chip ${routine.deloadWeeks.includes(w) ? 'active' : ''}`}
+              aria-pressed={routine.deloadWeeks.includes(w)}
               onClick={() => toggleDeload(w)}
             >
               {w}

@@ -374,13 +374,14 @@ a.btn { text-decoration: none; }
 }
 .link-btn.danger { color: var(--bad); }
 .link-btn.skip {
-  color: var(--warn);
+  color: #241a00;
   font-weight: 800;
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border: 1px solid var(--warn);
+  background: var(--warn);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 7px 16px;
   margin-left: auto;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 .link-row { color: inherit; text-decoration: none; }
 .back-link {

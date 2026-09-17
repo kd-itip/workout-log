@@ -4,7 +4,7 @@ import { Card, SectionTitle } from '../components/ui';
 import { Chips } from '../components/Chips';
 import { NumInput } from '../components/NumInput';
 import { APP_NAME } from '../appInfo';
-import { blockWeek, thisMonday } from '../workout/model';
+import { blockWeek } from '../workout/model';
 import { fmtDate } from '../lib/format';
 
 type Msg = { tone: 'ok' | 'err'; text: string } | null;
@@ -59,20 +59,9 @@ export default function Settings() {
             />
             <p className="hint">
               {settings.blockStart
-                ? `This is week ${week} of ${program.blockWeeks}. Weeks run Monday to Sunday.`
+                ? `This is week ${week} of ${program.blockWeeks}. Weeks run Monday to Sunday. Change the date above to restart the count.`
                 : 'Set automatically when you start your first workout.'}
             </p>
-            <button
-              className="btn block"
-              style={{ marginTop: 10 }}
-              onClick={() => {
-                if (window.confirm('Start a new block? Week 1 begins this Monday.')) {
-                  updateSettings({ blockStart: thisMonday() });
-                }
-              }}
-            >
-              Start a new block this week
-            </button>
 
             {stage ? (
               <>
