@@ -699,15 +699,3 @@ a.btn { text-decoration: none; }
 .rest-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .pick-list { margin-top: 10px; }
-.pick-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  padding: 11px 2px;
-  color: var(--text);
-}

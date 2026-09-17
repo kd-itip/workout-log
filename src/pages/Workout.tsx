@@ -170,7 +170,6 @@ export default function Workout() {
     };
     const logged = logExercise(plan, suggest(plan, ctx), false);
     updateActive((s) => ({ ...s, exercises: [...s.exercises, logged] }));
-    setPicking(false);
   }
 
   function save(details: FinishDetails) {

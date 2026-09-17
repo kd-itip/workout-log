@@ -407,8 +407,6 @@ export function DayEditor() {
           onPick={(x) => {
             const slot = slotFromLibrary(x, unit);
             setDay((d) => ({ ...d, exercises: [...d.exercises, slot] }));
-            setPicking(false);
-            navigate(`/routines/${routine.id}/day/${day.id}/exercise/${slot.id}`);
           }}
         />
       ) : null}

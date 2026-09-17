@@ -8,12 +8,22 @@ import { Chips } from './Chips';
 const MUSCLES: MuscleGroup[] = ['Chest', 'Back', 'Shoulders', 'Legs', 'Arms', 'Core', 'Other'];
 const LOADS: LoadKind[] = ['weight', 'assist', 'band', 'bodyweight'];
 
-/** Bottom sheet for choosing an exercise from the library, or creating a custom one. */
+/**
+ * Bottom sheet for choosing exercises from the library, or creating custom ones.
+ * Adding one keeps the sheet open, so several can be added in one pass; the caller
+ * only closes it (`onClose`) — configuring sets/reps happens afterward, per exercise.
+ */
 export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercise) => void; onClose: () => void }) {
   const { customExercises, addCustomExercise } = useData();
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState<MuscleGroup | 'All'>('All');
   const [creating, setCreating] = useState(false);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+
+  function pick(x: LibraryExercise) {
+    onPick(x);
+    setAdded((prev) => new Set(prev).add(x.id));
+  }
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,7 +45,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
         <div className="sheet-head">
           <h2>{creating ? 'New exercise' : 'Add exercise'}</h2>
           <button className="link-btn" onClick={onClose}>
-            Close
+            {added.size ? `Close (${added.size} added)` : 'Close'}
           </button>
         </div>
 
@@ -43,7 +53,10 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
           <CustomExerciseForm
             initialName={query}
             onCancel={() => setCreating(false)}
-            onSave={(x) => onPick(addCustomExercise(x))}
+            onSave={(x) => {
+              pick(addCustomExercise(x));
+              setCreating(false);
+            }}
           />
         ) : (
           <>
@@ -61,18 +74,31 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (x: LibraryExercis
               + Create custom exercise
             </button>
             <div className="pick-list">
-              {list.map((x) => (
-                <button key={x.id} className="pick-row" onClick={() => onPick(x)}>
-                  <span className="lead">
-                    {x.name}
-                    {x.custom ? <span className="chip-tag">CUSTOM</span> : null}
-                  </span>
-                  <span className="meta">
-                    {x.muscle} · {x.equipment}
-                    {x.measure === 'time' ? ' · timed' : ''}
-                  </span>
-                </button>
-              ))}
+              {list.map((x) => {
+                const isAdded = added.has(x.id);
+                return (
+                  <div key={x.id} className="row">
+                    <div style={{ minWidth: 0 }}>
+                      <div className="lead">
+                        {x.name}
+                        {x.custom ? <span className="chip-tag">CUSTOM</span> : null}
+                      </div>
+                      <div className="meta">
+                        {x.muscle} · {x.equipment}
+                        {x.measure === 'time' ? ' · timed' : ''}
+                      </div>
+                    </div>
+                    <button
+                      className={`btn small${isAdded ? '' : ' primary'}`}
+                      aria-pressed={isAdded}
+                      disabled={isAdded}
+                      onClick={() => pick(x)}
+                    >
+                      {isAdded ? '✓ Added' : '+ Add'}
+                    </button>
+                  </div>
+                );
+              })}
               {list.length === 0 ? (
                 <p className="muted center">No matches. Create it as a custom exercise.</p>
               ) : null}
